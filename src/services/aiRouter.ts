@@ -680,7 +680,7 @@ export function estimateLabel(result: RouteResult): string {
   }
   return result.estimatedUsdc === 0
     ? 'x402 · FREE tier'
-    : `x402 · ~${formatCost(result.estimatedUsdc)} USDC (Mainnet)`;
+    : `x402 · ~${formatCost(result.estimatedUsdc)} USDC`;
 }
 
 export { formatUsd, FOLDEXC_PROVIDER_SLUGS };

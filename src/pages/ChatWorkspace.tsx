@@ -78,7 +78,7 @@ export default function ChatWorkspace() {
 
   const runSandboxAlphaHunter = async () => {
     setHunterBusy(true);
-    setHunterStatus('Running Devnet Sandbox Simulation…');
+    setHunterStatus('Running Demo Alpha Hunter…');
     setHunterError(null);
     try {
       const res = await fetch('/api/coingecko/hunter', {
@@ -150,7 +150,7 @@ export default function ChatWorkspace() {
             lamports,
           }),
         );
-        setHunterStatus('Approve 0.0001 Devnet SOL transfer in wallet…');
+        setHunterStatus('Approve 0.0001 SOL transfer in wallet…');
       } else {
         const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
         const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
@@ -197,11 +197,11 @@ export default function ChatWorkspace() {
         });
 
         tx.add(createAtaIx, transferIx);
-        setHunterStatus('Approve 0.005 Devnet USDC transfer in wallet…');
+        setHunterStatus('Approve 0.005 USDC transfer in wallet…');
       }
 
       const txSignature = await signAndSend(tx);
-      setHunterStatus('Confirming transaction on Solana Devnet…');
+      setHunterStatus('Confirming transaction on Solana…');
       await connection.confirmTransaction(
         { signature: txSignature, blockhash, lastValidBlockHeight },
         'confirmed',
@@ -231,7 +231,7 @@ export default function ChatWorkspace() {
       setHunterError(
         /devnet/i.test(msg)
           ? msg
-          : `${msg} — Ensure your wallet is switched to Solana Devnet.`,
+          : `${msg} — Ensure your Solana wallet has sufficient balance and approved the transaction.`,
       );
     } finally {
       setHunterBusy(false);
@@ -382,7 +382,7 @@ export default function ChatWorkspace() {
                   onClick={() => openWalletModal(true)}
                   className="cursor-pointer underline decoration-[#BDB6A5] underline-offset-4 transition-colors hover:text-[#181816] hover:decoration-[#181816] dark:decoration-[#4A4842] dark:hover:text-[#F2EFE9] dark:hover:decoration-[#F2EFE9]"
                 >
-                  Non-custodial devnet settlement
+                  Non-custodial SPL USDC settlement
                 </button>
               </div>
 
@@ -401,8 +401,8 @@ export default function ChatWorkspace() {
                         {hunterBusy
                           ? hunterStatus || 'Verifying x402…'
                           : resolvedHunterAsset === 'SOL'
-                            ? 'Pay 0.0001 Devnet SOL (Real x402)'
-                            : 'Pay 0.005 Devnet USDC (Real x402)'}
+                            ? 'Pay 0.0001 SOL (On-Chain x402)'
+                            : 'Pay 0.005 USDC (On-Chain x402)'}
                       </span>
                     </button>
                     <button
@@ -411,7 +411,7 @@ export default function ChatWorkspace() {
                       onClick={() =>
                         setHunterAssetPref(resolvedHunterAsset === 'USDC' ? 'SOL' : 'USDC')
                       }
-                      title="Toggle x402 payment asset (Devnet USDC or Devnet SOL)"
+                      title="Toggle x402 payment asset (USDC or SOL)"
                       className="rounded-full px-2 py-1 font-mono text-[10.5px] font-semibold text-[#1B4D2E] hover:bg-[#1B4D2E]/10 dark:text-[#86EFAC]"
                     >
                       {resolvedHunterAsset === 'USDC' ? 'Switch to SOL' : 'Switch to USDC'}
@@ -426,7 +426,7 @@ export default function ChatWorkspace() {
                       className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#1B4D2E] bg-[#1B4D2E] px-3 py-1 text-[11.5px] font-semibold text-[#F3EFE6] transition-opacity hover:opacity-90 disabled:opacity-60 dark:border-[#4ADE80] dark:bg-[#4ADE80] dark:text-[#161513]"
                     >
                       <Wallet className="h-3.5 w-3.5" />
-                      <span>Pay 0.005 Devnet USDC (Real On-Chain x402)</span>
+                      <span>Pay 0.005 USDC (On-Chain x402)</span>
                     </button>
                     <button
                       type="button"
@@ -436,7 +436,7 @@ export default function ChatWorkspace() {
                     >
                       <Radar className={`h-3.5 w-3.5 ${hunterBusy ? 'animate-spin' : ''}`} />
                       <span>
-                        {hunterBusy ? hunterStatus || 'Simulating…' : '/hunter Devnet Sandbox Simulation'}
+                        {hunterBusy ? hunterStatus || 'Simulating…' : '/hunter Demo Scan'}
                       </span>
                     </button>
                   </>
@@ -489,12 +489,12 @@ export default function ChatWorkspace() {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 rounded-full bg-[#127A3E] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-white hover:opacity-90"
                           >
-                            <span>On-Chain Devnet Receipt · {hunterResult.txSignature?.slice(0, 8)}…</span>
+                            <span>On-Chain x402 Receipt · {hunterResult.txSignature?.slice(0, 8)}…</span>
                             <ExternalLink className="h-3 w-3" />
                           </a>
                         ) : (
                           <span className="rounded-full bg-[#161513] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#4ADE80]">
-                            Devnet Sandbox Simulation · 0.005 USDC · {hunterResult.x402Payment.receiptId}
+                            Demo Simulation · 0.005 USDC · {hunterResult.x402Payment.receiptId}
                           </span>
                         )}
                       </div>
@@ -565,7 +565,7 @@ export default function ChatWorkspace() {
                         </a>
                       </div>
                       <p className="border-t border-[#DCD6C8]/60 pt-2 text-[10.5px] leading-relaxed text-[#6E6A61] dark:border-[#2A2926] dark:text-[#A39E93]">
-                        Risk Disclosure: Experimental Solana Devnet x402 research tool. Token signals and conviction scores are informational telemetry only and not financial advice.
+                        Risk Disclosure: Experimental Solana x402 research tool. Token signals and conviction scores are informational telemetry only and not financial advice.
                       </p>
                     </div>
                   ) : null}

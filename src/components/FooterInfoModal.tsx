@@ -173,12 +173,11 @@ export function FooterInfoModal({ initialTab, onClose }: FooterInfoModalProps) {
             <>
               <div className="rounded-xl border border-[#DDD7C9] bg-[#F3EFE6] p-4 dark:border-[#2A2926] dark:bg-[#161513]">
                 <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[#1B4D2E] dark:text-[#4ADE80]">
-                  Solana Devnet &amp; Mainnet Execution
+                  Solana Non-Custodial Execution
                 </h3>
                 <p className="mt-1.5">
                   FOLDEXC provides an interface for simulated and live on-chain routing across Solana
-                  spot liquidity and perpetual order books. Verify the active network badge (Devnet vs.
-                  Mainnet) and transaction preview in your wallet before approving any signature.
+                  spot liquidity and perpetual order books. Verify the transaction preview in your wallet before approving any signature.
                 </p>
               </div>
 

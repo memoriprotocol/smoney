@@ -80,7 +80,7 @@ const LEGAL_CONTENT: Record<
         bullets: [
           'In-memory OHLCV candlestick cache (ohlcvCache) with a 45-second stale-while-revalidate TTL.',
           'Watchlist stars, bookmarked prediction markets, recent token searches, and AI prompt recents (localStorage).',
-          'Devnet paper-trading sandbox state (2,500.00 USDC / 12.50 SOL) and 1-Click session delegate state (sessionStorage).',
+          'Optional Demo Mode paper-trading state (2,500.00 USDC / 12.50 SOL) and 1-Click session delegate state (sessionStorage).',
           'Light / Dark Warm Paper theme preference (foldexc-theme). You may clear all local state at any time via your browser Site Data settings.',
         ],
       },
@@ -167,17 +167,17 @@ const LEGAL_CONTENT: Record<
         shortTitle: 'Prediction Markets',
         title: '5. Solana-Native Prediction Markets (YES / NO Binary Outcomes)',
         body: [
-          'Binary outcome contracts on /predictions are denominated and settled in Devnet SPL USDC across Solana-native venues (such as Jupiter Predict, Triad, and CoinGecko Cross-Asset Battles). Implied probabilities (YES ¢ / NO ¢) reflect live market pricing and do not guarantee event outcomes.',
+          'Binary outcome contracts on /predictions are denominated and settled in SPL USDC across Solana-native venues (such as Jupiter Predict, Triad, and CoinGecko Cross-Asset Battles). Implied probabilities (YES ¢ / NO ¢) reflect live market pricing and do not guarantee event outcomes.',
           'Pyth Network and Switchboard act strictly as reference price oracles for underlying spot/spread feeds; binary prediction outcomes settle deterministically according to the price-spread rules specified in each market’s Resolution Rules.',
         ],
       },
       {
         id: 'sec-6',
-        shortTitle: 'Devnet Sandbox Mode',
-        title: '6. Devnet & Paper-Trading Sandbox Mode',
+        shortTitle: 'Demo Mode',
+        title: '6. Demo & Paper-Trading Mode',
         body: [
-          'FOLDEXC offers a pre-funded Solana Devnet / paper-trading sandbox (initialized with 2,500.00 Devnet USDC and 12.50 Devnet SOL, plus optional simulated demo positions) for testing, evaluation, and demonstration.',
-          'Devnet tokens and paper-trading balances have zero real-world monetary value and cannot be redeemed or bridged to Solana Mainnet.',
+          'FOLDEXC offers a optional paper-trading Demo Mode (initialized with 2,500.00 simulated USDC and 12.50 Devnet SOL, plus optional simulated demo positions) for testing, evaluation, and demonstration.',
+          'Demo Mode paper-trading balances have zero real-world monetary value and cannot be redeemed or bridged to Solana Mainnet.',
         ],
       },
       {

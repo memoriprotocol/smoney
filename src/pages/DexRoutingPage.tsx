@@ -118,7 +118,7 @@ export function DexRoutingPage() {
               Solana DEX Routing &amp; Jito MEV Guard
             </h1>
             <p className="mt-2 text-[14.5px] leading-relaxed text-[#5C5951] dark:text-[#B6B0A4]">
-              Every spot swap inside FOLDEXC queries live Solana mainnet liquidity via Jupiter Ultra
+              Every spot swap inside FOLDEXC queries live Solana liquidity via Jupiter Ultra
               across Raydium CLMM, Orca Whirlpools, Meteora DLMM, and Phoenix with Jito MEV protection.
             </p>
           </div>
@@ -173,7 +173,7 @@ export function DexRoutingPage() {
                 )}
               </div>
               <p className="text-[13px] text-[#5C5951] dark:text-[#B6B0A4]">
-                Real-time split-route execution quotes directly from Jupiter Ultra on Solana mainnet.
+                Real-time split-route execution quotes directly from Jupiter Ultra on Solana.
               </p>
             </div>
 
@@ -268,7 +268,7 @@ export function DexRoutingPage() {
                   <ProviderLogo provider="Jupiter Ultra" size={20} />
                   <span className="font-mono text-[14.5px] font-bold">Jupiter Ultra Split Route</span>
                   <span className="rounded bg-[#1B4D2E] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#F3EFE6] dark:bg-[#4ADE80] dark:text-[#161513]">
-                    Best Mainnet Route
+                    Best Solana Route
                   </span>
                   <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#1B4D2E] dark:text-[#4ADE80]">
                     <CheckCircle2 className="h-3 w-3" />

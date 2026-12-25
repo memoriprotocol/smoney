@@ -196,7 +196,7 @@ export function CustomBasketModal({
     }
     const usd = Math.max(10, Number(allocUsdc) || 100);
     if (usd > availableUsdc) {
-      setError(`Insufficient Devnet USDC balance (${availableUsdc.toFixed(2)} USDC available)`);
+      setError(`Insufficient USDC balance (${availableUsdc.toFixed(2)} USDC available)`);
       return;
     }
 
@@ -504,7 +504,7 @@ export function CustomBasketModal({
                     <strong className="text-[var(--text-primary)] tabular-nums">${(poolDepthUsd / 1_000_000).toFixed(2)}M</strong>
                   </span>
                   <span className="text-[10.5px] text-[var(--text-tertiary)]">
-                    Non-custodial Devnet Sandbox · Subject to market volatility &amp; on-chain slippage
+                    Non-custodial Execution · Subject to market volatility &amp; on-chain slippage
                   </span>
                 </div>
 

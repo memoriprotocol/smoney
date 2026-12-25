@@ -59,11 +59,11 @@ const DOC_PAGES: DocPage[] = [
         heading: 'What is FOLDEXC',
         paragraphs: [
           'FOLDEXC unifies Solana-native perpetual futures (Jupiter Perps), on-chain Binary Prediction Markets (YES/NO CLOB), 152 tokenized equities, and AI-powered x402 intelligence into one monochromatic Warm Paper workspace.',
-          'All Devnet Sandbox margining, x402 micropayments, and binary outcome settlements clear in Solana Devnet SPL USDC (4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU) with verifiable Solana Devnet / Solscan transaction signatures. All MCP tools are strictly read-only.',
-          'Risk Disclosure: FOLDEXC is experimental software for Solana market intelligence and Devnet simulation. Nothing in this terminal or AI output constitutes financial advice.',
+          'All x402 micropayments and binary outcome settlements clear in SPL USDC on Solana with verifiable Solscan transaction signatures. All MCP tools are strictly read-only.',
+          'Risk Disclosure: FOLDEXC is experimental software for Solana market intelligence and trading. Nothing in this terminal or AI output constitutes financial advice.',
         ],
         providers: [
-          { name: 'Solana', role: 'Devnet SPL USDC' },
+          { name: 'Solana', role: 'L1 & SPL USDC' },
           { name: 'CoinGecko', role: 'Analyst Pro & OHLCV' },
           { name: 'Jupiter', role: 'Ultra Swap & Perps' },
           { name: 'Pyth', role: 'Hermes Price Oracles' },
@@ -227,7 +227,7 @@ curl -X POST https://foldexc.xyz/api/mcp \\
         heading: 'Solana Perps, Spot Swaps & Prediction Markets',
         paragraphs: [
           'In /trade, Zone 1 filters Solana Perps (SOL-PERP, JUP-PERP, JTO-PERP, PYTH-PERP, WIF-PERP, BONK-PERP, RAY-PERP) and Solana DEX tokens. Zone 2 renders TradingView Lightweight Charts above the POSITIONS & OPEN ORDERS dock with TP/SL controls and partial Close (25%/50%/100%).',
-          'In /predictions, inspect live binary event markets from Jupiter Predict, Triad · Solana, and CoinGecko Wall Street vs. Trenches battles with interactive Yes/No probability charts, dual-sided orderbooks, recent Solana tape, and Devnet SPL USDC settlement. Pyth/Switchboard act strictly as reference price oracles; binary markets use deterministic price-spread settlement rules.',
+          'In /predictions, inspect live binary event markets from Jupiter Predict, Triad · Solana, and CoinGecko Wall Street vs. Trenches battles with interactive Yes/No probability charts, dual-sided orderbooks, recent Solana tape, and SPL USDC settlement. Pyth/Switchboard act strictly as reference price oracles; binary markets use deterministic price-spread settlement rules.',
         ],
       },
       {
@@ -372,7 +372,7 @@ GET  /api/coingecko/longtail     # CoinGecko Analyst Pro Solana long-tail pools`
             ['GET', '/api/tokens-xyz/news', 'Live Tokens.xyz @tokens registry news feed'],
             ['GET', '/api/solana/perps', 'Live Jupiter Perps / CoinGecko funding & OI'],
             ['GET', '/api/solana/predictions', 'Live Solana on-chain binary prediction markets'],
-            ['POST', '/api/solana/execute', 'Execute Perp or Prediction order on Solana Devnet'],
+            ['POST', '/api/solana/execute', 'Execute Perp or Prediction order on Solana'],
             ['GET', '/api/terminal/assets', 'Live Crypto, Stonks & Predictions snapshot'],
             ['GET', '/api/terminal/market/:symbol', 'Candles, stats, and audit flags for a symbol'],
             ['POST', '/api/claude/ask', 'Execute AI Chat query with x402 routing'],

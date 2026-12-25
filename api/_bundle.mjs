@@ -4,9 +4,270 @@ import { createRequire } from 'node:module'; const require = createRequire(impor
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import { writeFileSync, rmSync, readFileSync } from "node:fs";
+import { existsSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path2 from "node:path";
 import { pathToFileURL } from "node:url";
+
+// server/db.ts
+import { Pool } from "pg";
+var pool = null;
+var initPromise = null;
+var dbReady = false;
+var memProfiles = /* @__PURE__ */ new Map();
+var memChats = /* @__PURE__ */ new Map();
+function getDatabaseUrl() {
+  return String(process.env.DATABASE_URL ?? "").trim();
+}
+function isDbEnabled() {
+  return dbReady && pool !== null;
+}
+async function initDatabase() {
+  if (dbReady) return true;
+  if (initPromise) return initPromise;
+  const url = getDatabaseUrl();
+  if (!url) {
+    return false;
+  }
+  initPromise = (async () => {
+    try {
+      const useSsl = process.env.PGSSLMODE !== "disable" && !/localhost|127\.0\.0\.1/i.test(url);
+      pool = new Pool({
+        connectionString: url,
+        max: 10,
+        idleTimeoutMillis: 3e4,
+        connectionTimeoutMillis: 8e3,
+        ...useSsl ? { ssl: { rejectUnauthorized: false } } : {}
+      });
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS user_profiles (
+          wallet TEXT PRIMARY KEY,
+          watchlist JSONB NOT NULL DEFAULT '[]'::jsonb,
+          baskets JSONB NOT NULL DEFAULT '[]'::jsonb,
+          preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS user_chat_sessions (
+          id TEXT PRIMARY KEY,
+          wallet TEXT NOT NULL,
+          title TEXT NOT NULL DEFAULT 'New Chat',
+          messages JSONB NOT NULL DEFAULT '[]'::jsonb,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_user_chat_wallet ON user_chat_sessions (wallet, updated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS user_receipts (
+          id TEXT PRIMARY KEY,
+          wallet TEXT NOT NULL,
+          provider TEXT NOT NULL,
+          provider_title TEXT NOT NULL,
+          endpoint TEXT NOT NULL,
+          amount_usdc DOUBLE PRECISION NOT NULL,
+          base_usdc DOUBLE PRECISION NOT NULL DEFAULT 0,
+          fee_usdc DOUBLE PRECISION NOT NULL DEFAULT 0,
+          protocol TEXT NOT NULL DEFAULT 'x402',
+          scheme TEXT NOT NULL DEFAULT 'exact',
+          network TEXT NOT NULL DEFAULT 'mainnet-beta',
+          signature TEXT NOT NULL,
+          settled_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          elapsed_ms INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'settled',
+          prompt TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_user_receipts_wallet ON user_receipts (wallet, settled_at DESC);
+
+        CREATE TABLE IF NOT EXISTS x402_used_signatures (
+          signature TEXT PRIMARY KEY,
+          wallet TEXT NOT NULL,
+          asset TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      dbReady = true;
+      console.info("[foldexc-db] PostgreSQL connected and schema verified");
+      return true;
+    } catch (err) {
+      console.warn(
+        "[foldexc-db] PostgreSQL unavailable, using in-memory storage:",
+        err instanceof Error ? err.message : String(err)
+      );
+      pool = null;
+      dbReady = false;
+      return false;
+    }
+  })();
+  return initPromise;
+}
+async function dbGetProfile(wallet) {
+  const key = wallet.trim();
+  if (isDbEnabled() && pool) {
+    const res = await pool.query(
+      "SELECT wallet, watchlist, baskets, preferences, updated_at FROM user_profiles WHERE wallet = $1",
+      [key]
+    );
+    if (res.rows[0]) {
+      const r = res.rows[0];
+      return {
+        wallet: r.wallet,
+        watchlist: Array.isArray(r.watchlist) ? r.watchlist : [],
+        baskets: Array.isArray(r.baskets) ? r.baskets : [],
+        preferences: r.preferences && typeof r.preferences === "object" ? r.preferences : {},
+        updatedAt: new Date(r.updated_at).toISOString()
+      };
+    }
+  }
+  return memProfiles.get(key) ?? {
+    wallet: key,
+    watchlist: [],
+    baskets: [],
+    preferences: {},
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function dbUpsertProfile(wallet, patch) {
+  const cur = await dbGetProfile(wallet);
+  const next = {
+    wallet: wallet.trim(),
+    watchlist: patch.watchlist ?? cur.watchlist,
+    baskets: patch.baskets ?? cur.baskets,
+    preferences: patch.preferences ? { ...cur.preferences, ...patch.preferences } : cur.preferences,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  if (isDbEnabled() && pool) {
+    await pool.query(
+      `INSERT INTO user_profiles (wallet, watchlist, baskets, preferences, updated_at)
+       VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, NOW())
+       ON CONFLICT (wallet) DO UPDATE SET
+         watchlist = EXCLUDED.watchlist,
+         baskets = EXCLUDED.baskets,
+         preferences = EXCLUDED.preferences,
+         updated_at = NOW()`,
+      [
+        next.wallet,
+        JSON.stringify(next.watchlist),
+        JSON.stringify(next.baskets),
+        JSON.stringify(next.preferences)
+      ]
+    );
+  } else {
+    memProfiles.set(next.wallet, next);
+  }
+  return next;
+}
+async function dbListChatSessions(wallet) {
+  const key = wallet.trim();
+  if (isDbEnabled() && pool) {
+    const res = await pool.query(
+      "SELECT id, wallet, title, messages, updated_at FROM user_chat_sessions WHERE wallet = $1 ORDER BY updated_at DESC LIMIT 50",
+      [key]
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      wallet: r.wallet,
+      title: r.title,
+      messages: Array.isArray(r.messages) ? r.messages : [],
+      updatedAt: new Date(r.updated_at).toISOString()
+    }));
+  }
+  const map = memChats.get(key);
+  return map ? Array.from(map.values()) : [];
+}
+async function dbUpsertChatSession(session) {
+  const next = {
+    ...session,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  if (isDbEnabled() && pool) {
+    await pool.query(
+      `INSERT INTO user_chat_sessions (id, wallet, title, messages, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         title = EXCLUDED.title,
+         messages = EXCLUDED.messages,
+         updated_at = NOW()`,
+      [next.id, next.wallet, next.title, JSON.stringify(next.messages)]
+    );
+  } else {
+    const map = memChats.get(next.wallet) ?? /* @__PURE__ */ new Map();
+    map.set(next.id, next);
+    memChats.set(next.wallet, map);
+  }
+  return next;
+}
+async function dbDeleteChatSession(wallet, id) {
+  if (isDbEnabled() && pool) {
+    await pool.query("DELETE FROM user_chat_sessions WHERE id = $1 AND wallet = $2", [id, wallet]);
+  } else {
+    memChats.get(wallet)?.delete(id);
+  }
+}
+async function dbInsertReceipt(r) {
+  if (!isDbEnabled() || !pool) return;
+  try {
+    await pool.query(
+      `INSERT INTO user_receipts
+        (id, wallet, provider, provider_title, endpoint, amount_usdc, base_usdc, fee_usdc, protocol, scheme, network, signature, settled_at, elapsed_ms, status, prompt)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        r.id,
+        r.wallet,
+        r.provider,
+        r.providerTitle,
+        r.endpoint,
+        r.amountUsdc,
+        r.baseUsdc,
+        r.feeUsdc,
+        r.protocol,
+        r.scheme,
+        r.network,
+        r.signature,
+        r.settledAt,
+        r.elapsedMs,
+        r.status,
+        r.prompt
+      ]
+    );
+  } catch {
+  }
+}
+async function dbListReceipts(wallet, limit = 100) {
+  if (!isDbEnabled() || !pool) return [];
+  const res = wallet ? await pool.query(
+    "SELECT * FROM user_receipts WHERE wallet = $1 ORDER BY settled_at DESC LIMIT $2",
+    [wallet, limit]
+  ) : await pool.query("SELECT * FROM user_receipts ORDER BY settled_at DESC LIMIT $1", [limit]);
+  return res.rows.map((r) => ({
+    id: r.id,
+    wallet: r.wallet,
+    provider: r.provider,
+    providerTitle: r.provider_title,
+    endpoint: r.endpoint,
+    amountUsdc: Number(r.amount_usdc),
+    baseUsdc: Number(r.base_usdc),
+    feeUsdc: Number(r.fee_usdc),
+    protocol: r.protocol,
+    scheme: r.scheme,
+    network: r.network,
+    signature: r.signature,
+    settledAt: new Date(r.settled_at).toISOString(),
+    elapsedMs: Number(r.elapsed_ms),
+    status: r.status,
+    prompt: r.prompt
+  }));
+}
+async function dbHasUsedSignature(sig) {
+  if (!isDbEnabled() || !pool) return false;
+  const res = await pool.query("SELECT 1 FROM x402_used_signatures WHERE signature = $1", [sig]);
+  return (res.rowCount ?? 0) > 0;
+}
+async function dbRecordUsedSignature(sig, wallet, asset) {
+  if (!isDbEnabled() || !pool) return;
+  await pool.query(
+    `INSERT INTO x402_used_signatures (signature, wallet, asset) VALUES ($1, $2, $3) ON CONFLICT (signature) DO NOTHING`,
+    [sig, wallet, asset]
+  );
+}
 
 // src/data/foldexcProviders.ts
 var HYPERLIQUID_PROVIDER = {
@@ -2813,8 +3074,8 @@ async function loadSolanaDiscoveryPairs() {
         if (gtRes.status !== "fulfilled") continue;
         const data = gtRes.value?.data;
         if (!Array.isArray(data)) continue;
-        for (const pool of data) {
-          const rel = pool.relationships ?? {};
+        for (const pool2 of data) {
+          const rel = pool2.relationships ?? {};
           const baseToken = rel.base_token ?? {};
           const baseData = baseToken.data ?? {};
           const id = String(baseData.id ?? "");
@@ -6073,6 +6334,9 @@ function anthropicApiKey() {
 function anthropicBaseUrl() {
   return (env("ANTHROPIC_BASE_URL") || "https://api.anthropic.com").replace(/\/$/, "");
 }
+function anthropicModel() {
+  return env("ANTHROPIC_MODEL") || "claude-sonnet-4-20250514";
+}
 function openaiApiKey() {
   return env("LLM_API_KEY");
 }
@@ -6117,7 +6381,8 @@ async function callAnthropic(options) {
   const timer = setTimeout(() => controller.abort(), 45e3);
   const onAbort = () => controller.abort();
   options.signal?.addEventListener("abort", onAbort);
-  const models = options.model ? [options.model] : MODEL_LADDER;
+  const preferred = anthropicModel();
+  const models = options.model ? [options.model] : [preferred, ...MODEL_LADDER.filter((m) => m !== preferred)];
   try {
     for (const model of models) {
       const response = await fetch(endpoint, {
@@ -7968,9 +8233,9 @@ async function resolveTopSolanaPool(mint) {
       `https://api.geckoterminal.com/api/v2/networks/solana/tokens/${encodeURIComponent(mint)}/pools?page=1`
     );
     const top = raw?.data?.[0]?.attributes;
-    const pool = top?.address ? { address: top.address, reserveUsd: Number(top.reserve_in_usd ?? 0) || 0 } : null;
-    poolInfoCache.set(mint, { at: Date.now(), pool });
-    return pool;
+    const pool2 = top?.address ? { address: top.address, reserveUsd: Number(top.reserve_in_usd ?? 0) || 0 } : null;
+    poolInfoCache.set(mint, { at: Date.now(), pool: pool2 });
+    return pool2;
   } catch {
     return null;
   }
@@ -9102,6 +9367,7 @@ app.get("/api/health", (_req, res) => {
     ok: true,
     service: "foldexc-gateway",
     network: NETWORK,
+    database: isDbEnabled() ? "postgres" : "memory",
     endpoints: PAYSH_PROVIDERS.length,
     receipts: receipts.length
   });
@@ -11122,10 +11388,10 @@ app.post("/api/x402/alpha-hunter", async (req, res) => {
       ]
     });
   }
-  if (usedX402AlphaSignatures.has(txSignature)) {
+  if (usedX402AlphaSignatures.has(txSignature) || await dbHasUsedSignature(txSignature)) {
     return res.status(409).json({
       error: "signature_already_used",
-      message: "This Solana Devnet transaction signature has already been redeemed."
+      message: "This Solana transaction signature has already been redeemed."
     });
   }
   const verification = await verifyDevnetX402Payment(
@@ -11148,11 +11414,12 @@ app.post("/api/x402/alpha-hunter", async (req, res) => {
   }
   usedX402AlphaSignatures.add(txSignature);
   const wallet = String(req.body?.wallet ?? X402_DEVNET_RECIPIENT).trim() || X402_DEVNET_RECIPIENT;
+  void dbRecordUsedSignature(txSignature, wallet, verification.asset);
   const t0 = Date.now();
   const solscanUrl = `https://solscan.io/tx/${encodeURIComponent(txSignature)}?cluster=devnet`;
   try {
     const result = await runCoinGeckoAlphaHunter();
-    receipts.unshift({
+    const newReceipt = {
       id: txSignature,
       wallet,
       provider: "coingecko/alpha-hunter",
@@ -11169,8 +11436,10 @@ app.post("/api/x402/alpha-hunter", async (req, res) => {
       elapsedMs: Date.now() - t0,
       status: "settled",
       prompt: `On-Chain x402 (${verification.amountLabel}) \u2192 ${result.topPick.symbol}/${result.topPick.quoteSymbol} (${result.topPick.convictionScore}/100)`
-    });
+    };
+    receipts.unshift(newReceipt);
     receipts.splice(100);
+    void dbInsertReceipt(newReceipt);
     res.json({
       ...result,
       txSignature,
@@ -12779,6 +13048,78 @@ app.post("/api/invoke/:id", (req, res) => {
 app.get("/api/ledger", (_req, res) => {
   res.json({ total: ledger.length, entries: ledger.slice(0, 50) });
 });
+app.get("/api/user/state", async (req, res) => {
+  const wallet = String(req.query.wallet ?? "").trim();
+  if (!wallet) return res.status(400).json({ error: "wallet_required" });
+  try {
+    const [profile, chats, dbReceipts] = await Promise.all([
+      dbGetProfile(wallet),
+      dbListChatSessions(wallet),
+      dbListReceipts(wallet, 50)
+    ]);
+    res.json({
+      ok: true,
+      storage: isDbEnabled() ? "postgres" : "memory",
+      profile,
+      chats,
+      receipts: dbReceipts.length > 0 ? dbReceipts : receipts.filter((r) => r.wallet === wallet)
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "db_error" });
+  }
+});
+app.put("/api/user/state", async (req, res) => {
+  const wallet = String(req.body?.wallet ?? "").trim();
+  if (!wallet) return res.status(400).json({ error: "wallet_required" });
+  try {
+    const profile = await dbUpsertProfile(wallet, {
+      watchlist: Array.isArray(req.body?.watchlist) ? req.body.watchlist : void 0,
+      baskets: Array.isArray(req.body?.baskets) ? req.body.baskets : void 0,
+      preferences: req.body?.preferences && typeof req.body.preferences === "object" ? req.body.preferences : void 0
+    });
+    res.json({ ok: true, storage: isDbEnabled() ? "postgres" : "memory", profile });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "db_error" });
+  }
+});
+app.get("/api/user/chats", async (req, res) => {
+  const wallet = String(req.query.wallet ?? "").trim();
+  if (!wallet) return res.status(400).json({ error: "wallet_required" });
+  try {
+    const chats = await dbListChatSessions(wallet);
+    res.json({ ok: true, storage: isDbEnabled() ? "postgres" : "memory", chats });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "db_error" });
+  }
+});
+app.put("/api/user/chats", async (req, res) => {
+  const wallet = String(req.body?.wallet ?? "").trim();
+  const id = String(req.body?.id ?? "").trim();
+  if (!wallet || !id) return res.status(400).json({ error: "wallet_and_id_required" });
+  try {
+    const session = await dbUpsertChatSession({
+      id,
+      wallet,
+      title: String(req.body?.title ?? "New Chat").slice(0, 140),
+      messages: Array.isArray(req.body?.messages) ? req.body.messages : [],
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    res.json({ ok: true, session });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "db_error" });
+  }
+});
+app.delete("/api/user/chats/:id", async (req, res) => {
+  const wallet = String(req.query.wallet ?? req.body?.wallet ?? "").trim();
+  const id = String(req.params.id ?? "").trim();
+  if (!wallet || !id) return res.status(400).json({ error: "wallet_and_id_required" });
+  try {
+    await dbDeleteChatSession(wallet, id);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "db_error" });
+  }
+});
 app.get("/api/mcp/config", (_req, res) => {
   res.json({
     mcpServers: {
@@ -13615,9 +13956,20 @@ function listenGateway(port, attempt = 0) {
     process.exit(1);
   });
 }
+var distDir = path2.resolve(process.cwd(), "dist");
+var distIndex = path2.join(distDir, "index.html");
+if (!process.env.VERCEL && existsSync(distIndex)) {
+  app.use(express.static(distDir, { maxAge: "1h", index: false }));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api/")) return next();
+    res.sendFile(distIndex);
+  });
+}
 var isEntryPoint = !process.env.VERCEL && process.argv[1] !== void 0 && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isEntryPoint) {
-  listenGateway(PORT);
+  void initDatabase().finally(() => {
+    listenGateway(PORT);
+  });
 }
 
 // server/adapter.ts

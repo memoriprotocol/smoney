@@ -23,7 +23,7 @@ const SKILLS: SkillItem[] = [
     title: 'Solana Wallet Portfolio & Flows',
     category: 'Wallets & Flows',
     provider: 'Solana RPC',
-    description: 'Scan live SOL balance and SPL token holdings for any Solana mainnet address.',
+    description: 'Scan live SOL balance and SPL token holdings for any Solana address.',
     prompt: 'Scan the SPL asset portfolio and SOL balance of Solana wallet G2YxRa6wt1qePMwfJzdXZG62ej4qaTC7YURzuh2Lwd3t',
     mcpTool: 'solana_wallet_portfolio',
     mcpArgs: { address: 'G2YxRa6wt1qePMwfJzdXZG62ej4qaTC7YURzuh2Lwd3t' },
@@ -335,7 +335,7 @@ export default function SkillsPage() {
 
       <div className="mt-6 rounded-xl border border-[#DCD6C8] bg-[#F3EFE6] px-4 py-3 text-[12px] text-[#5C5951] dark:border-[#2A2926] dark:bg-[#1A1917] dark:text-[#A39E93]">
         <strong className="font-semibold text-[#161513] dark:text-[#F2EFE9]">Read-Only MCP Scope & Risk Disclosure:</strong>{' '}
-        All MCP tools exposed on this page are strictly read-only market intelligence and telemetry queries. Live x402 micropayments settle on Solana Devnet (SPL USDC). Nothing returned by these skills constitutes financial advice.
+        All MCP tools exposed on this page are strictly read-only market intelligence and telemetry queries. Live x402 micropayments settle in SPL USDC on Solana. Nothing returned by these skills constitutes financial advice.
       </div>
     </StandalonePageShell>
   );

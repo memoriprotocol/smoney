@@ -436,14 +436,14 @@ export function ChatSidebar({
                   />
                   <span className="truncate font-mono text-[11px] font-semibold text-[#181816] dark:text-[#ECEAE2]">
                     {address
-                      ? `${CONFIG.network} · ${(balance?.usdc ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`
+                      ? `${(balance?.usdc ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC`
                       : 'Connect Wallet'}
                   </span>
                 </div>
                 <div className="truncate font-mono text-[10px] text-[#7A776F] dark:text-[#73716A]">
                   {address
                     ? `${shortAddr(address)} · ${(balance?.holdings?.SOL ?? 0).toFixed(3)} SOL`
-                    : 'Solana Devnet'}
+                    : 'Solana Wallet'}
                 </div>
               </div>
             )}

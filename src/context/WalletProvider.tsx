@@ -9,7 +9,11 @@ import { WalletModalProvider } from '@solana/wallet-adapter-react-ui';
 import { WalletAdapterNetwork } from '@solana/wallet-adapter-base';
 import { SolflareWalletAdapter } from '@solana/wallet-adapter-wallets';
 import '@solana/wallet-adapter-react-ui/styles.css';
-import { CONFIG, DEMO_WALLET } from '../services/config';
+import { DEMO_WALLET } from '../services/config';
+import {
+  getSolanaClusterConfig,
+  type SolanaCluster,
+} from '../config/solana';
 import {
   DEVNET_SANDBOX_RESET_EVENT,
   loadDevnetSandboxState,
@@ -23,6 +27,11 @@ interface FoldexcWalletContextValue {
   state: WalletState;
   address: string | null;
   demo: boolean;
+  cluster: SolanaCluster;
+  clusterLabel: 'Mainnet' | 'Devnet';
+  usdcMint: string;
+  rpcUrl: string;
+  setCluster: (next: SolanaCluster) => void;
   demoBalances: { usdc: number; sol: number };
   updateDemoBalances: (patch: { usdc?: number; sol?: number }) => void;
   resetSandbox: () => void;
@@ -45,8 +54,17 @@ export function useFoldexcWallet(): FoldexcWalletContextValue {
   return ctx;
 }
 
-function WalletBridge({ children }: { children: React.ReactNode }) {
+function WalletBridge({
+  children,
+  cluster,
+  setCluster,
+}: {
+  children: React.ReactNode;
+  cluster: SolanaCluster;
+  setCluster: (next: SolanaCluster) => void;
+}) {
   const { publicKey, signTransaction, signMessage, connected, disconnect } = useWallet();
+  const clusterConfig = useMemo(() => getSolanaClusterConfig(cluster), [cluster]);
   const [demo, setDemo] = useState<boolean>(() => {
     const forced = localStorage.getItem('foldexc-sandbox-v2');
     if (forced === 'true') return true;
@@ -128,10 +146,10 @@ function WalletBridge({ children }: { children: React.ReactNode }) {
       }
       if (!signTransaction) throw new Error('The wallet is not ready to sign transactions.');
       const signed = await signTransaction(tx);
-      const conn = new Connection(CONFIG.rpcUrl, 'confirmed');
+      const conn = new Connection(clusterConfig.rpcUrl, 'confirmed');
       return conn.sendRawTransaction(signed.serialize(), { skipPreflight: true });
     },
-    [demo, signTransaction],
+    [demo, signTransaction, clusterConfig.rpcUrl],
   );
 
   const enableOneClick = useCallback(async (): Promise<boolean> => {
@@ -195,6 +213,11 @@ function WalletBridge({ children }: { children: React.ReactNode }) {
       state: demo ? 'demo' : isConnected ? 'connected' : 'disconnected',
       address,
       demo,
+      cluster,
+      clusterLabel: clusterConfig.label,
+      usdcMint: clusterConfig.usdcMint,
+      rpcUrl: clusterConfig.rpcUrl,
+      setCluster,
       demoBalances,
       updateDemoBalances,
       resetSandbox,
@@ -209,7 +232,7 @@ function WalletBridge({ children }: { children: React.ReactNode }) {
         }
       },
       signAndSend,
-      connection: new Connection(CONFIG.rpcUrl, 'confirmed'),
+      connection: new Connection(clusterConfig.rpcUrl, 'confirmed'),
       oneClickEnabled,
       oneClickAuthorizing,
       sessionPublicKey,
@@ -221,6 +244,9 @@ function WalletBridge({ children }: { children: React.ReactNode }) {
     connected,
     publicKey,
     demo,
+    cluster,
+    clusterConfig,
+    setCluster,
     demoBalances,
     updateDemoBalances,
     resetSandbox,
@@ -237,7 +263,15 @@ function WalletBridge({ children }: { children: React.ReactNode }) {
 }
 
 export function FoldexcWalletProvider({ children }: { children: React.ReactNode }) {
-  const network = CONFIG.network === 'mainnet-beta' ? WalletAdapterNetwork.Mainnet : WalletAdapterNetwork.Devnet;
+  const [cluster, setClusterState] = useState<SolanaCluster>('mainnet-beta');
+
+  const setCluster = useCallback((_next: SolanaCluster) => {
+    setClusterState('mainnet-beta');
+  }, []);
+
+  const clusterConfig = useMemo(() => getSolanaClusterConfig(cluster), [cluster]);
+  const network =
+    cluster === 'mainnet-beta' ? WalletAdapterNetwork.Mainnet : WalletAdapterNetwork.Devnet;
 
   const wallets = useMemo(
     () => [
@@ -252,10 +286,12 @@ export function FoldexcWalletProvider({ children }: { children: React.ReactNode 
   );
 
   return (
-    <ConnectionProvider endpoint={CONFIG.rpcUrl}>
+    <ConnectionProvider endpoint={clusterConfig.rpcUrl}>
       <WalletProvider wallets={wallets} autoConnect>
         <WalletModalProvider>
-          <WalletBridge>{children}</WalletBridge>
+          <WalletBridge cluster={cluster} setCluster={setCluster}>
+            {children}
+          </WalletBridge>
         </WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>

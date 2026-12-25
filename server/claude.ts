@@ -120,6 +120,13 @@ export function anthropicBaseUrl(): string {
 }
 
 /**
+ * The preferred Anthropic model id from `ANTHROPIC_MODEL`.
+ */
+export function anthropicModel(): string {
+  return env('ANTHROPIC_MODEL') || 'claude-sonnet-4-20250514';
+}
+
+/**
  * The key for an OpenAI-compatible reseller.
  *
  * This is the "third-party Claude API" path: any vendor that serves
@@ -240,8 +247,11 @@ async function callAnthropic(options: ClaudeOptions): Promise<ClaudeResult | nul
   const onAbort = () => controller.abort();
   options.signal?.addEventListener('abort', onAbort);
 
-  // The caller may pin a model; otherwise the ladder is walked.
-  const models = options.model ? [options.model] : MODEL_LADDER;
+  // The caller may pin a model; otherwise try ANTHROPIC_MODEL first, then the ladder.
+  const preferred = anthropicModel();
+  const models = options.model
+    ? [options.model]
+    : [preferred, ...MODEL_LADDER.filter((m) => m !== preferred)];
 
   try {
     for (const model of models) {

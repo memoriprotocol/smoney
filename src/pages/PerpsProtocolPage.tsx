@@ -85,8 +85,8 @@ export function PerpsProtocolPage() {
               Solana Native Perpetuals
             </h1>
             <p className="mt-2 text-[14.5px] leading-relaxed text-[#5C5951] dark:text-[#B6B0A4]">
-              Unified market telemetry across Jupiter Perps and CoinGecko Analyst Pro on Solana Devnet.
-              Non-custodial Devnet SPL USDC sandbox, sub-second slot confirmation, and Pyth price oracle feeds.
+              Unified market telemetry across Jupiter Perps and CoinGecko Analyst Pro on Solana.
+              Non-custodial SPL USDC execution, sub-second slot confirmation, and Pyth price oracle feeds.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">

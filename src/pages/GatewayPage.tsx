@@ -35,7 +35,7 @@ const MCP_TOOLS = [
   { name: 'tokens_xyz_audit', provider: 'Tokens.xyz', desc: 'Solana token metadata, 0-100 risk score, and canonical SPL mints.', args: { symbolOrMint: 'SOL' } },
   { name: 'solana_prediction_markets', provider: 'Jupiter Predict', desc: 'Live Solana binary event markets, Yes/No odds & volume.', args: {} },
   { name: 'solana_breaking_news', provider: 'FOLDEXC Wire', desc: 'Latest 24/7 Solana & macro breaking headlines.', args: { limit: 5 } },
-  { name: 'solana_wallet_portfolio', provider: 'Solana RPC', desc: 'Live Solana Mainnet RPC SOL balance & SPL token account holdings.', args: { address: 'G2YxRa6wt1qePMwfJzdXZG62ej4qaTC7YURzuh2Lwd3t' } },
+  { name: 'solana_wallet_portfolio', provider: 'Solana RPC', desc: 'Live Solana RPC SOL balance & SPL token account holdings.', args: { address: 'G2YxRa6wt1qePMwfJzdXZG62ej4qaTC7YURzuh2Lwd3t' } },
   { name: 'solana_whale_flows', provider: 'DexScreener', desc: 'Real-time high-volume Solana DEX pool flows, buys/sells & liquidity.', args: { limit: 5 } },
   { name: 'solana_wallet_screen', provider: 'RugCheck', desc: 'Live Solana RPC account state, recent signatures & RugCheck risk summary.', args: { address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' } },
 ];
@@ -141,7 +141,7 @@ export default function GatewayPage() {
             x402 Gateway Explorer
           </h1>
           <p className="mt-1 text-[14px] text-[#5C5951] dark:text-[#A39E93]">
-            Live status, Devnet x402 per-call pricing, and interactive read-only MCP JSON-RPC tester for Solana &amp; CoinGecko tools.
+            Live status, x402 per-call pricing, and interactive read-only MCP JSON-RPC tester for Solana &amp; CoinGecko tools.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-full border border-[#DCD6C8] bg-[#EBE6DA] px-3.5 py-1.5 font-mono text-[12px] dark:border-[#2A2926] dark:bg-[#1E1D1A]">

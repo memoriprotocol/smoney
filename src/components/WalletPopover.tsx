@@ -70,9 +70,13 @@ export function WalletPopover() {
     };
   }, [open]);
 
-  // Load the ledger when the popover opens.
+  // Load the ledger only when connected or in explicit Demo Mode; clear when disconnected.
   useEffect(() => {
-    if (!open || !address) return;
+    if (!address || state === 'disconnected') {
+      setReceipts([]);
+      return;
+    }
+    if (!open) return;
     let cancelled = false;
     setBusy(true);
     fetchReceipts(address)
@@ -88,7 +92,7 @@ export function WalletPopover() {
     return () => {
       cancelled = true;
     };
-  }, [open, address]);
+  }, [open, address, state]);
 
   return (
     <div ref={wrapRef} className="relative">
@@ -98,7 +102,7 @@ export function WalletPopover() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={state === 'disconnected' ? 'Connect Wallet' : 'Wallet and Devnet balance'}
+        aria-label={state === 'disconnected' ? 'Connect Wallet' : 'Wallet and USDC balance'}
         className="flex h-[32px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
       >
         {state === 'disconnected' ? (
@@ -145,15 +149,12 @@ export function WalletPopover() {
               />
             </span>
             <span className="os-title">Wallet</span>
-            <span className="font-mono text-[10.5px] capitalize text-[var(--text-muted)]">
-              · {CONFIG.network}
-            </span>
             {demo && (
               <>
                 <button
                   type="button"
                   onClick={resetSandbox}
-                  title="Reset Devnet sandbox to 2,500.00 USDC / 12.50 SOL"
+                  title="Reset demo balances to 2,500.00 USDC / 12.50 SOL"
                   className="ml-auto inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                 >
                   <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
@@ -220,31 +221,6 @@ export function WalletPopover() {
                     {displayedSol.toFixed(4)} SOL
                   </span>
                 </div>
-                {!demo && (displayedSol === 0 || displayedUsdc === 0) && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">
-                    <span className="font-medium text-[var(--text-secondary)]">Need Devnet funds?</span>
-                    {displayedSol === 0 && (
-                      <a
-                        href="https://faucet.solana.com"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 font-mono font-semibold text-[var(--accent-emerald)] hover:underline"
-                      >
-                        SOL Faucet <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
-                    )}
-                    {displayedUsdc === 0 && (
-                      <a
-                        href="https://faucet.circle.com"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 font-mono font-semibold text-[var(--accent-emerald)] hover:underline"
-                      >
-                        USDC Faucet <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
-                    )}
-                  </div>
-                )}
                 {balance && balance.spentUsdc > 0 && (
                   <p className="mt-1 text-[11px] text-[var(--text-quaternary)]">
                     {balance.spentUsdc.toFixed(4)} USDC paid for {receipts.length} API calls
@@ -260,7 +236,7 @@ export function WalletPopover() {
                     </div>
                     <p className="truncate font-mono text-[10px] text-[var(--text-tertiary)]">
                       {demo
-                        ? 'Active · Devnet Session Key'
+                        ? 'Active · Demo Session Key'
                         : oneClickEnabled && sessionPublicKey
                           ? `Active · ${shortAddr(sessionPublicKey, 4)}`
                           : 'Sign once for zero-popup trades'}
@@ -293,7 +269,7 @@ export function WalletPopover() {
             ) : (
               <>
                 <p className="text-sm text-[var(--text-secondary)]">
-                  Connect a Solana Devnet wallet for real on-chain balances and x402 payments.
+                  Connect a Solana wallet for live on-chain balances and x402 payments.
                 </p>
                 <div className="mt-3 flex flex-col gap-2">
                   <button
@@ -307,7 +283,7 @@ export function WalletPopover() {
                     Connect Solana Wallet (Phantom / Solflare)
                   </button>
                   <button type="button" onClick={connectDemo} className="btn-ghost w-full !py-2 text-xs">
-                    Demo Mode (Devnet Sandbox)
+                    Try Demo Mode
                   </button>
                 </div>
               </>
@@ -372,52 +348,54 @@ export function WalletPopover() {
             </div>
           )}
 
-          {/* Ledger */}
-          <div className="border-t border-[var(--surface-line)]">
-            <div className="flex items-center gap-2 px-4 py-2.5">
-              <Coins className="h-3.5 w-3.5 text-[var(--text-quaternary)]" aria-hidden="true" />
-              <span className="text-[12.5px] font-semibold text-[var(--text-tertiary)] text-[var(--text-quaternary)]">
-                Payment history
-              </span>
-            </div>
+          {/* Ledger — only shown when connected or in explicit Demo Mode */}
+          {address && state !== 'disconnected' && (
+            <div className="border-t border-[var(--surface-line)]">
+              <div className="flex items-center gap-2 px-4 py-2.5">
+                <Coins className="h-3.5 w-3.5 text-[var(--text-quaternary)]" aria-hidden="true" />
+                <span className="text-[12.5px] font-semibold text-[var(--text-tertiary)] text-[var(--text-quaternary)]">
+                  Payment history
+                </span>
+              </div>
 
-            {busy ? (
-              <p className="px-4 pb-3 text-[11px] text-[var(--text-quaternary)]">Loading…</p>
-            ) : receipts.length === 0 ? (
-              <p className="px-4 pb-3 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
-                No transactions yet. Every AI API call will generate a receipt here.
-              </p>
-            ) : (
-              <ul className="max-h-56 divide-y divide-[var(--surface-line)] overflow-y-auto">
-                {receipts.map((r) => (
-                  <li key={r.id} className="px-4 py-2.5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
-                        {r.providerTitle}
-                      </span>
-                      <span className="shrink-0 font-mono text-xs text-[var(--text-primary)]">
-                        {r.amountUsdc.toFixed(4)} USDC
-                      </span>
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-[10px] text-[var(--text-quaternary)]">
-                      <span>{r.elapsedMs}ms</span>
-                      <span>·</span>
-                      <span className="truncate">{r.prompt}</span>
-                      <a
-                        href={receiptExplorerUrl(r.signature)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="ml-auto shrink-0 inline-flex items-center gap-0.5 hover:text-[var(--text-primary)]"
-                        aria-label={`View the ${r.providerTitle} transaction`}
-                      >
-                        <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
-                      </a>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+              {busy ? (
+                <p className="px-4 pb-3 text-[11px] text-[var(--text-quaternary)]">Loading…</p>
+              ) : receipts.length === 0 ? (
+                <p className="px-4 pb-3 text-[11px] leading-relaxed text-[var(--text-quaternary)]">
+                  No transactions yet. Every AI API call will generate a receipt here.
+                </p>
+              ) : (
+                <ul className="max-h-56 divide-y divide-[var(--surface-line)] overflow-y-auto">
+                  {receipts.map((r) => (
+                    <li key={r.id} className="px-4 py-2.5">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
+                          {r.providerTitle}
+                        </span>
+                        <span className="shrink-0 font-mono text-xs text-[var(--text-primary)]">
+                          {r.amountUsdc.toFixed(4)} USDC
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-2 text-[10px] text-[var(--text-quaternary)]">
+                        <span>{r.elapsedMs}ms</span>
+                        <span>·</span>
+                        <span className="truncate">{r.prompt}</span>
+                        <a
+                          href={receiptExplorerUrl(r.signature)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="ml-auto shrink-0 inline-flex items-center gap-0.5 hover:text-[var(--text-primary)]"
+                          aria-label={`View the ${r.providerTitle} transaction`}
+                        >
+                          <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                        </a>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

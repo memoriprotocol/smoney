@@ -26,16 +26,17 @@ const DEVNET_USDC = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
 const MAINNET_USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
 export const CONFIG: FoldexcConfig = {
-  network: (import.meta.env.VITE_SOLANA_NETWORK as Network) || 'devnet',
+  network: (import.meta.env.VITE_SOLANA_NETWORK as Network) || 'mainnet-beta',
   rpcUrl:
+    (import.meta.env.VITE_MAINNET_RPC_URL as string) ||
     (import.meta.env.VITE_RPC_URL as string) ||
-    (import.meta.env.VITE_SOLANA_NETWORK === 'mainnet-beta'
-      ? 'https://api.mainnet-beta.solana.com'
-      : 'https://api.devnet.solana.com'),
+    (import.meta.env.VITE_SOLANA_NETWORK === 'devnet'
+      ? 'https://api.devnet.solana.com'
+      : 'https://api.mainnet-beta.solana.com'),
   payshBaseUrl: (import.meta.env.VITE_PAYSH_BASE_URL as string) || 'https://api.pay.sh',
   payshReceiver: (import.meta.env.VITE_PAYSH_RECEIVER as string) || '2wHkF9kjHUbXvZQ9SDRrupQQhweGB1zvYy4YzeDFWVfZ',
   appOrigin: (import.meta.env.VITE_APP_ORIGIN as string) || 'https://foldexc.xyz',
-  usdcMint: import.meta.env.VITE_SOLANA_NETWORK === 'mainnet-beta' ? MAINNET_USDC : DEVNET_USDC,
+  usdcMint: import.meta.env.VITE_SOLANA_NETWORK === 'devnet' ? DEVNET_USDC : MAINNET_USDC,
   solNativeMint: 'So11111111111111111111111111111111111111112',
   jupiterBaseUrl: 'https://lite-api.jup.ag',
   demoMode: import.meta.env.VITE_DEMO_MODE === 'true',

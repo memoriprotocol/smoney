@@ -678,7 +678,7 @@ export function Composer({
                       {MATRIX_CATEGORIES.find((c) => c.key === browseCat)?.label ?? 'ALL'} ENDPOINTS ({browseProviders.length})
                     </span>
                     <span className="hidden font-mono text-[9.5px] text-[var(--text-quaternary)] sm:inline">
-                      · LIVE = FOLDEXC real-time · x402 = Mainnet USDC wallet required
+                      · LIVE = FOLDEXC real-time · x402 = SPL USDC wallet required
                     </span>
                   </div>
                   {browseCat !== 'all' && (
@@ -731,7 +731,7 @@ export function Composer({
                               </span>
                             ) : (
                               <span
-                                title="Requires Mainnet USDC wallet signature to unlock paid vendor payload"
+                                title="Requires SPL USDC wallet signature to unlock paid vendor payload"
                                 className="shrink-0 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1 py-0.2 font-mono text-[9px] font-bold tracking-wider text-[var(--text-tertiary)]"
                               >
                                 x402

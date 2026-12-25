@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { PublicKey } from '@solana/web3.js';
 import { fetchBalance, topUpBalance, type Balance } from '../services/workspaceApi';
-import { CONFIG } from '../services/config';
 import { useFoldexcWallet } from './WalletProvider';
 
 interface BalanceContextValue {
@@ -42,7 +41,7 @@ export function useBalance(): BalanceContextValue {
 }
 
 export function BalanceProvider({ children }: { children: ReactNode }) {
-  const { address, state, connection } = useFoldexcWallet();
+  const { address, state, connection, usdcMint, cluster } = useFoldexcWallet();
   const [balance, setBalance] = useState<Balance | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +56,7 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
     try {
       if (state === 'connected') {
         const ownerPk = new PublicKey(address);
-        const usdcMintPk = new PublicKey(CONFIG.usdcMint);
+        const usdcMintPk = new PublicKey(usdcMint);
         const [lamports, tokenAccs] = await Promise.all([
           connection.getBalance(ownerPk, 'confirmed'),
           connection.getParsedTokenAccountsByOwner(ownerPk, { mint: usdcMintPk }, 'confirmed'),
@@ -72,7 +71,7 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
         }
         setBalance({
           address,
-          network: CONFIG.network,
+          network: cluster,
           usdc: usdcBalance,
           spentUsdc: 0,
           holdings: { SOL: solBalance },
@@ -82,11 +81,11 @@ export function BalanceProvider({ children }: { children: ReactNode }) {
         setBalance(await fetchBalance(address));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load Devnet balance');
+      setError(err instanceof Error ? err.message : 'Could not load Solana balance');
     } finally {
       setLoading(false);
     }
-  }, [address, state, connection]);
+  }, [address, state, connection, usdcMint, cluster]);
 
   // Reload whenever the connected wallet changes.
   useEffect(() => {

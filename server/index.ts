@@ -14,9 +14,22 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { existsSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import {
+  dbDeleteChatSession,
+  dbGetProfile,
+  dbHasUsedSignature,
+  dbInsertReceipt,
+  dbListChatSessions,
+  dbListReceipts,
+  dbRecordUsedSignature,
+  dbUpsertChatSession,
+  dbUpsertProfile,
+  initDatabase,
+  isDbEnabled,
+} from './db';
 import { PAYSH_PROVIDERS, PAYSH_CATEGORIES, type PayShProvider } from '../src/data/payshCatalog';
 import { FOLDEXC_PROVIDERS } from '../src/data/foldexcProviders';
 import {
@@ -474,6 +487,7 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     service: 'foldexc-gateway',
     network: NETWORK,
+    database: isDbEnabled() ? 'postgres' : 'memory',
     endpoints: PAYSH_PROVIDERS.length,
     receipts: receipts.length,
   });
@@ -3548,10 +3562,10 @@ app.post('/api/x402/alpha-hunter', async (req, res) => {
     });
   }
 
-  if (usedX402AlphaSignatures.has(txSignature)) {
+  if (usedX402AlphaSignatures.has(txSignature) || (await dbHasUsedSignature(txSignature))) {
     return res.status(409).json({
       error: 'signature_already_used',
-      message: 'This Solana Devnet transaction signature has already been redeemed.',
+      message: 'This Solana transaction signature has already been redeemed.',
     });
   }
 
@@ -3577,12 +3591,13 @@ app.post('/api/x402/alpha-hunter', async (req, res) => {
 
   usedX402AlphaSignatures.add(txSignature);
   const wallet = String(req.body?.wallet ?? X402_DEVNET_RECIPIENT).trim() || X402_DEVNET_RECIPIENT;
+  void dbRecordUsedSignature(txSignature, wallet, verification.asset);
   const t0 = Date.now();
   const solscanUrl = `https://solscan.io/tx/${encodeURIComponent(txSignature)}?cluster=devnet`;
 
   try {
     const result = await runCoinGeckoAlphaHunter();
-    receipts.unshift({
+    const newReceipt = {
       id: txSignature,
       wallet,
       provider: 'coingecko/alpha-hunter',
@@ -3591,16 +3606,18 @@ app.post('/api/x402/alpha-hunter', async (req, res) => {
       amountUsdc: verification.asset === 'USDC' ? 0.005 : 0.015,
       baseUsdc: verification.asset === 'USDC' ? 0.004 : 0.012,
       feeUsdc: verification.asset === 'USDC' ? 0.001 : 0.003,
-      protocol: 'x402',
-      scheme: 'exact',
+      protocol: 'x402' as const,
+      scheme: 'exact' as const,
       network: 'solana-devnet',
       signature: txSignature,
       settledAt: new Date().toISOString(),
       elapsedMs: Date.now() - t0,
-      status: 'settled',
+      status: 'settled' as const,
       prompt: `On-Chain x402 (${verification.amountLabel}) → ${result.topPick.symbol}/${result.topPick.quoteSymbol} (${result.topPick.convictionScore}/100)`,
-    });
+    };
+    receipts.unshift(newReceipt);
     receipts.splice(100);
+    void dbInsertReceipt(newReceipt);
 
     res.json({
       ...result,
@@ -5866,6 +5883,90 @@ app.get('/api/ledger', (_req, res) => {
   res.json({ total: ledger.length, entries: ledger.slice(0, 50) });
 });
 
+/* ═══════════════════════════════════════════════════════════════════════
+   Persistent User Data API (Railway PostgreSQL / in-memory fallback)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+app.get('/api/user/state', async (req, res) => {
+  const wallet = String(req.query.wallet ?? '').trim();
+  if (!wallet) return res.status(400).json({ error: 'wallet_required' });
+  try {
+    const [profile, chats, dbReceipts] = await Promise.all([
+      dbGetProfile(wallet),
+      dbListChatSessions(wallet),
+      dbListReceipts(wallet, 50),
+    ]);
+    res.json({
+      ok: true,
+      storage: isDbEnabled() ? 'postgres' : 'memory',
+      profile,
+      chats,
+      receipts: dbReceipts.length > 0 ? dbReceipts : receipts.filter((r) => r.wallet === wallet),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'db_error' });
+  }
+});
+
+app.put('/api/user/state', async (req, res) => {
+  const wallet = String(req.body?.wallet ?? '').trim();
+  if (!wallet) return res.status(400).json({ error: 'wallet_required' });
+  try {
+    const profile = await dbUpsertProfile(wallet, {
+      watchlist: Array.isArray(req.body?.watchlist) ? req.body.watchlist : undefined,
+      baskets: Array.isArray(req.body?.baskets) ? req.body.baskets : undefined,
+      preferences:
+        req.body?.preferences && typeof req.body.preferences === 'object'
+          ? req.body.preferences
+          : undefined,
+    });
+    res.json({ ok: true, storage: isDbEnabled() ? 'postgres' : 'memory', profile });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'db_error' });
+  }
+});
+
+app.get('/api/user/chats', async (req, res) => {
+  const wallet = String(req.query.wallet ?? '').trim();
+  if (!wallet) return res.status(400).json({ error: 'wallet_required' });
+  try {
+    const chats = await dbListChatSessions(wallet);
+    res.json({ ok: true, storage: isDbEnabled() ? 'postgres' : 'memory', chats });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'db_error' });
+  }
+});
+
+app.put('/api/user/chats', async (req, res) => {
+  const wallet = String(req.body?.wallet ?? '').trim();
+  const id = String(req.body?.id ?? '').trim();
+  if (!wallet || !id) return res.status(400).json({ error: 'wallet_and_id_required' });
+  try {
+    const session = await dbUpsertChatSession({
+      id,
+      wallet,
+      title: String(req.body?.title ?? 'New Chat').slice(0, 140),
+      messages: Array.isArray(req.body?.messages) ? req.body.messages : [],
+      updatedAt: new Date().toISOString(),
+    });
+    res.json({ ok: true, session });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'db_error' });
+  }
+});
+
+app.delete('/api/user/chats/:id', async (req, res) => {
+  const wallet = String(req.query.wallet ?? req.body?.wallet ?? '').trim();
+  const id = String(req.params.id ?? '').trim();
+  if (!wallet || !id) return res.status(400).json({ error: 'wallet_and_id_required' });
+  try {
+    await dbDeleteChatSession(wallet, id);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'db_error' });
+  }
+});
+
 /** MCP server manifest (Claude Desktop / Claude Code / Cursor ready). */
 app.get('/api/mcp/config', (_req, res) => {
   res.json({
@@ -6855,13 +6956,25 @@ function listenGateway(port: number, attempt = 0): void {
  * own entry point, so `npm run dev` and `npm start` still listen while
  * an import does not.
  */
+const distDir = path.resolve(process.cwd(), 'dist');
+const distIndex = path.join(distDir, 'index.html');
+if (!process.env.VERCEL && existsSync(distIndex)) {
+  app.use(express.static(distDir, { maxAge: '1h', index: false }));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(distIndex);
+  });
+}
+
 const isEntryPoint =
   !process.env.VERCEL &&
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isEntryPoint) {
-  listenGateway(PORT);
+  void initDatabase().finally(() => {
+    listenGateway(PORT);
+  });
 }
 
 /**

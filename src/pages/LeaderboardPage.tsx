@@ -130,7 +130,7 @@ export default function LeaderboardPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-widest text-[#1B4D2E] dark:text-[#4ADE80]">
             <Trophy className="h-3.5 w-3.5" />
-            <span>Live Solana Mainnet &amp; x402 Telemetry</span>
+            <span>Live Solana &amp; x402 Telemetry</span>
           </div>
           <h1 className="font-editorial mt-2 text-3xl font-normal tracking-tight text-[#161513] sm:text-4xl dark:text-[#F2EFE9]">
             Live Solana Markets Leaderboard

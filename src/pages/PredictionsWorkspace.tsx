@@ -635,7 +635,7 @@ export default function PredictionsWorkspace() {
                 </span>
               </div>
               <p className="mt-0.5 text-[13px] text-[#6E6A61] dark:text-[#A39E93]">
-                100% Solana-native binary markets across Jupiter Predict, Triad &amp; CoinGecko Analyst — settled in Devnet SPL USDC.
+                100% Solana-native binary markets across Jupiter Predict, Triad &amp; CoinGecko Analyst — settled in SPL USDC.
               </p>
             </div>
 
@@ -1249,7 +1249,7 @@ export default function PredictionsWorkspace() {
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#1B4D2E] dark:text-[#4ADE80]">
                       <TrendingUp className="h-3 w-3" />
-                      Solana Mainnet / Devnet Tape
+                      Solana Live Tape
                     </span>
                   </div>
                   <div className="overflow-x-auto">
